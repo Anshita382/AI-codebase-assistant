@@ -1,0 +1,42 @@
+[
+  {
+    "question": "What is the main entry point of the application?",
+    "expected_keywords": ["main", "app", "entry"]
+  },
+  {
+    "question": "What dependencies does this project use?",
+    "expected_keywords": ["import", "require", "dependency"]
+  },
+  {
+    "question": "How is error handling implemented?",
+    "expected_keywords": ["try", "except", "catch", "error", "exception"]
+  },
+  {
+    "question": "What API endpoints are available?",
+    "expected_keywords": ["route", "endpoint", "api", "get", "post"]
+  },
+  {
+    "question": "How is authentication handled?",
+    "expected_keywords": ["auth", "token", "login", "credential", "not found", "no authentication"]
+  },
+  {
+    "question": "What database or storage is used?",
+    "expected_keywords": ["database", "storage", "db", "sql", "file", "store"]
+  },
+  {
+    "question": "How are configuration values managed?",
+    "expected_keywords": ["config", "env", "setting", "environment", "variable"]
+  },
+  {
+    "question": "What testing framework is used?",
+    "expected_keywords": ["test", "pytest", "jest", "spec", "assert"]
+  },
+  {
+    "question": "How is logging implemented?",
+    "expected_keywords": ["log", "print", "debug", "logger", "not found", "no logging"]
+  },
+  {
+    "question": "What is the overall architecture pattern?",
+    "expected_keywords": ["architecture", "pattern", "structure", "module", "layer"]
+  }
+]

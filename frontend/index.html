@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔥 Codebase Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-primary: #0a0a0f;
+  --bg-secondary: #12121a;
+  --bg-tertiary: #1a1a28;
+  --bg-elevated: #222236;
+  --border: #2a2a40;
+  --border-glow: #4f46e5;
+  --text-primary: #e8e8f0;
+  --text-secondary: #8888a8;
+  --text-muted: #55556a;
+  --accent: #6366f1;
+  --accent-hover: #818cf8;
+  --accent-dim: #4338ca;
+  --green: #22c55e;
+  --red: #ef4444;
+  --orange: #f59e0b;
+  --cyan: #06b6d4;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'DM Sans', -apple-system, sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Layout */
+.app { display: grid; grid-template-columns: 280px 1fr 320px; grid-template-rows: 56px 1fr; height: 100vh; }
+
+/* Header */
+.header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  z-index: 10;
+}
+.header-brand { display: flex; align-items: center; gap: 10px; }
+.header-brand h1 { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; }
+.header-brand span { font-size: 20px; }
+.header-status { display: flex; gap: 16px; align-items: center; font-size: 12px; color: var(--text-secondary); }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+.status-dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.status-dot.red { background: var(--red); }
+
+/* Sidebar */
+.sidebar {
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sidebar-section { padding: 16px; border-bottom: 1px solid var(--border); }
+.sidebar-section h3 { font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); margin-bottom: 10px; }
+
+.upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: 8px;
+  padding: 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+.upload-zone:hover { border-color: var(--accent); background: rgba(99,102,241,0.05); }
+.upload-zone.dragover { border-color: var(--accent); background: rgba(99,102,241,0.1); }
+.upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.upload-zone p { font-size: 12px; color: var(--text-secondary); }
+.upload-zone .icon { font-size: 24px; margin-bottom: 6px; }
+
+.repo-list { flex: 1; overflow-y: auto; padding: 8px; }
+.repo-item {
+  padding: 10px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  margin-bottom: 4px;
+  transition: background 0.15s;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.repo-item:hover { background: var(--bg-tertiary); }
+.repo-item.active { background: var(--bg-elevated); border: 1px solid var(--border-glow); }
+.repo-item .name { font-size: 13px; font-weight: 500; }
+.repo-item .meta { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+.repo-item .status-badge {
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.status-badge.ready { background: rgba(34,197,94,0.15); color: var(--green); }
+.status-badge.indexing { background: rgba(245,158,11,0.15); color: var(--orange); }
+.status-badge.error { background: rgba(239,68,68,0.15); color: var(--red); }
+.repo-delete { background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:14px; padding:2px 6px; border-radius:4px; }
+.repo-delete:hover { color:var(--red); background:rgba(239,68,68,0.1); }
+
+/* Main chat area */
+.main {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mode-bar {
+  display: flex;
+  gap: 4px;
+  padding: 10px 20px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+}
+.mode-btn {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.mode-btn:hover { border-color: var(--accent); color: var(--text-primary); }
+.mode-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.message {
+  max-width: 85%;
+  padding: 14px 18px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.65;
+  animation: fadeIn 0.2s ease;
+}
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.message.user {
+  align-self: flex-end;
+  background: var(--accent-dim);
+  border-bottom-right-radius: 4px;
+}
+.message.assistant {
+  align-self: flex-start;
+  background: var(--bg-tertiary);
+  border-bottom-left-radius: 4px;
+  white-space: pre-wrap;
+  font-family: 'DM Sans', sans-serif;
+}
+.message.assistant code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  background: var(--bg-primary);
+  padding: 2px 5px;
+  border-radius: 3px;
+}
+.message.assistant pre {
+  background: var(--bg-primary);
+  padding: 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+  margin: 8px 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.message.system { align-self: center; color: var(--text-muted); font-size: 12px; background: none; padding: 4px; }
+.typing-indicator { color: var(--accent); font-size: 13px; }
+
+.chat-input-area {
+  padding: 16px 20px;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border);
+}
+.chat-input-wrap {
+  display: flex;
+  gap: 8px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+  transition: border-color 0.2s;
+}
+.chat-input-wrap:focus-within { border-color: var(--accent); }
+.chat-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+  padding: 10px 12px;
+  outline: none;
+  resize: none;
+  min-height: 20px;
+  max-height: 120px;
+}
+.chat-input::placeholder { color: var(--text-muted); }
+.send-btn {
+  padding: 10px 18px;
+  background: var(--accent);
+  border: none;
+  border-radius: 8px;
+  color: #fff;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s;
+  align-self: flex-end;
+}
+.send-btn:hover { background: var(--accent-hover); }
+.send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Right panel */
+.right-panel {
+  background: var(--bg-secondary);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.panel-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+.panel-tab {
+  flex: 1;
+  padding: 10px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  cursor: pointer;
+  border: none;
+  background: none;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+.panel-tab:hover { color: var(--text-secondary); }
+.panel-tab.active { color: var(--accent); border-bottom: 2px solid var(--accent); }
+
+.panel-content { flex: 1; overflow-y: auto; padding: 12px; }
+.file-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.file-item:hover { background: var(--bg-tertiary); }
+.file-lang { color: var(--cyan); font-size: 10px; }
+
+.dep-node { padding: 6px 10px; font-size: 12px; font-family: 'JetBrains Mono', monospace; }
+.dep-edge { padding: 4px 10px; font-size: 11px; color: var(--text-secondary); border-left: 2px solid var(--border); margin-left: 12px; }
+.dep-edge .arrow { color: var(--accent); }
+
+.empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+.empty-state .icon { font-size: 40px; margin-bottom: 12px; }
+.empty-state p { font-size: 13px; line-height: 1.6; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* Loading */
+.loader { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .app { grid-template-columns: 1fr; }
+  .sidebar, .right-panel { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Header -->
+  <header class="header">
+    <div class="header-brand">
+      <span>🔥</span>
+      <h1>Codebase Assistant</h1>
+    </div>
+    <div class="header-status">
+      <span><span class="status-dot green" id="healthDot"></span> <span id="healthText">Connected</span></span>
+      <span id="repoCount">0 repos</span>
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <h3>Upload Repository</h3>
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" accept=".zip" id="fileInput">
+        <div class="icon">📁</div>
+        <p>Drop a .zip file or click to upload</p>
+      </div>
+    </div>
+    <div class="sidebar-section" style="padding-bottom:8px;">
+      <h3>Repositories</h3>
+    </div>
+    <div class="repo-list" id="repoList">
+      <div class="empty-state">
+        <div class="icon">📦</div>
+        <p>No repos yet.<br>Upload a zip to get started.</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Chat -->
+  <main class="main">
+    <div class="mode-bar">
+      <button class="mode-btn active" data-mode="qa">💬 Q&A</button>
+      <button class="mode-btn" data-mode="explain">📖 Explain</button>
+      <button class="mode-btn" data-mode="fix">🔧 Fix</button>
+      <button class="mode-btn" data-mode="deps">🔗 Deps</button>
+    </div>
+
+    <div class="chat-messages" id="chatMessages">
+      <div class="empty-state">
+        <div class="icon">🔥</div>
+        <p>Upload a repo and ask anything.<br>Try: "What does this codebase do?"<br>or "Explain the main entry point"</p>
+      </div>
+    </div>
+
+    <div class="chat-input-area">
+      <div class="chat-input-wrap">
+        <textarea class="chat-input" id="chatInput" placeholder="Ask about your codebase..." rows="1"></textarea>
+        <button class="send-btn" id="sendBtn">Send</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Right Panel -->
+  <aside class="right-panel">
+    <div class="panel-tabs">
+      <button class="panel-tab active" data-panel="files">Files</button>
+      <button class="panel-tab" data-panel="deps">Deps</button>
+    </div>
+    <div class="panel-content" id="panelContent">
+      <div class="empty-state">
+        <p>Select a repo to see its files</p>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+const API = '/api';
+let activeRepo = null;
+let activeMode = 'qa';
+let isStreaming = false;
+let activePanel = 'files';
+
+// ── Elements ───────────────────
+const $ = id => document.getElementById(id);
+const chatMessages = $('chatMessages');
+const chatInput = $('chatInput');
+const sendBtn = $('sendBtn');
+const repoList = $('repoList');
+const fileInput = $('fileInput');
+const uploadZone = $('uploadZone');
+const panelContent = $('panelContent');
+
+// ── Health Check ───────────────
+async function checkHealth() {
+  try {
+    const r = await fetch(`${API}/health`);
+    const d = await r.json();
+    $('healthDot').className = 'status-dot green';
+    $('healthText').textContent = d.redis_connected ? 'Redis OK' : 'No Redis (in-memory)';
+    $('repoCount').textContent = `${d.repos_count} repos`;
+  } catch {
+    $('healthDot').className = 'status-dot red';
+    $('healthText').textContent = 'Disconnected';
+  }
+}
+
+// ── Repos ──────────────────────
+async function loadRepos() {
+  try {
+    const r = await fetch(`${API}/repos`);
+    const repos = await r.json();
+    $('repoCount').textContent = `${repos.length} repos`;
+
+    if (!repos.length) {
+      repoList.innerHTML = '<div class="empty-state"><div class="icon">📦</div><p>No repos yet.</p></div>';
+      return;
+    }
+
+    repoList.innerHTML = repos.map(repo => `
+      <div class="repo-item ${activeRepo === repo.id ? 'active' : ''}" onclick="selectRepo('${repo.id}')">
+        <div>
+          <div class="name">${repo.name}</div>
+          <div class="meta">${repo.file_count} files · ${repo.chunk_count} chunks</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="status-badge ${repo.status}">${repo.status}</span>
+          <button class="repo-delete" onclick="event.stopPropagation();deleteRepo('${repo.id}')" title="Delete">✕</button>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) {
+    console.error('Failed to load repos:', e);
+  }
+}
+
+async function selectRepo(id) {
+  activeRepo = id;
+  loadRepos();
+  loadPanel();
+}
+
+async function deleteRepo(id) {
+  if (!confirm('Delete this repo and its index?')) return;
+  await fetch(`${API}/repos/${id}`, { method: 'DELETE' });
+  if (activeRepo === id) activeRepo = null;
+  loadRepos();
+  loadPanel();
+}
+
+// ── Upload ─────────────────────
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files.length) uploadFile(fileInput.files[0]); });
+
+async function uploadFile(file) {
+  if (!file.name.endsWith('.zip')) { alert('Please upload a .zip file'); return; }
+
+  addMessage('system', `Uploading ${file.name}...`);
+  const form = new FormData();
+  form.append('file', file);
+
+  try {
+    const r = await fetch(`${API}/repos/upload`, { method: 'POST', body: form });
+    if (!r.ok) throw new Error(await r.text());
+    const repo = await r.json();
+    addMessage('system', `✅ Indexed "${repo.name}" — ${repo.file_count} files, ${repo.chunk_count} chunks`);
+    activeRepo = repo.id;
+    loadRepos();
+    loadPanel();
+  } catch (e) {
+    addMessage('system', `❌ Upload failed: ${e.message}`);
+  }
+}
+
+// ── Chat ───────────────────────
+function addMessage(role, content) {
+  // Remove empty state
+  const empty = chatMessages.querySelector('.empty-state');
+  if (empty) empty.remove();
+
+  const div = document.createElement('div');
+  div.className = `message ${role}`;
+  div.textContent = content;
+  chatMessages.appendChild(div);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+  return div;
+}
+
+async function sendMessage() {
+  const text = chatInput.value.trim();
+  if (!text || isStreaming) return;
+
+  addMessage('user', text);
+  chatInput.value = '';
+  chatInput.style.height = 'auto';
+
+  if (!activeRepo) {
+    addMessage('system', '⚠️ Select a repo first');
+    return;
+  }
+
+  isStreaming = true;
+  sendBtn.disabled = true;
+
+  const msgEl = addMessage('assistant', '');
+  let fullText = '';
+
+  try {
+    const body = {
+      question: text,
+      repo_ids: [activeRepo],
+      mode: activeMode,
+      top_k: 5,
+    };
+
+    // For explain mode, try to extract file path
+    if (activeMode === 'explain') {
+      body.file_path = text;
+    }
+
+    const r = await fetch(`${API}/query`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    const reader = r.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          const data = line.slice(6);
+          if (data) {
+            fullText += data;
+            msgEl.textContent = fullText;
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+          }
+        } else if (line.startsWith('event: error')) {
+          // next data line will have error
+        } else if (line.startsWith('event: done')) {
+          // stream complete
+        }
+      }
+    }
+
+    if (!fullText) msgEl.textContent = '(No response)';
+
+  } catch (e) {
+    msgEl.textContent = `Error: ${e.message}`;
+  }
+
+  isStreaming = false;
+  sendBtn.disabled = false;
+}
+
+sendBtn.addEventListener('click', sendMessage);
+chatInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+chatInput.addEventListener('input', () => {
+  chatInput.style.height = 'auto';
+  chatInput.style.height = Math.min(chatInput.scrollHeight, 120) + 'px';
+});
+
+// ── Mode Buttons ───────────────
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeMode = btn.dataset.mode;
+    chatInput.placeholder = {
+      qa: 'Ask about your codebase...',
+      explain: 'Enter a file path to explain...',
+      fix: 'Describe the bug or issue...',
+      deps: 'Analyze dependencies (or enter a file path)...',
+    }[activeMode];
+  });
+});
+
+// ── Panel Tabs ─────────────────
+document.querySelectorAll('.panel-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.panel-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    activePanel = tab.dataset.panel;
+    loadPanel();
+  });
+});
+
+async function loadPanel() {
+  if (!activeRepo) {
+    panelContent.innerHTML = '<div class="empty-state"><p>Select a repo</p></div>';
+    return;
+  }
+
+  if (activePanel === 'files') {
+    try {
+      const r = await fetch(`${API}/repos/${activeRepo}/files`);
+      const files = await r.json();
+      if (!files.length) {
+        panelContent.innerHTML = '<div class="empty-state"><p>No files found</p></div>';
+        return;
+      }
+      panelContent.innerHTML = files.map(f => `
+        <div class="file-item" onclick="explainFile('${f.path}')">
+          <span>${f.path}</span>
+          <span class="file-lang">${f.language} · ${f.lines}L</span>
+        </div>
+      `).join('');
+    } catch { panelContent.innerHTML = '<div class="empty-state"><p>Failed to load files</p></div>'; }
+
+  } else if (activePanel === 'deps') {
+    try {
+      const r = await fetch(`${API}/repos/${activeRepo}/dependencies`);
+      const deps = await r.json();
+      let html = `<div style="padding:8px;font-size:12px;color:var(--text-secondary);">${deps.nodes.length} files · ${deps.edges.length} imports</div>`;
+      for (const node of deps.nodes.slice(0, 40)) {
+        html += `<div class="dep-node">📄 ${node.id}</div>`;
+        const nodeEdges = deps.edges.filter(e => e.from === node.id);
+        for (const edge of nodeEdges.slice(0, 5)) {
+          html += `<div class="dep-edge"><span class="arrow">→</span> ${edge.to}</div>`;
+        }
+      }
+      panelContent.innerHTML = html;
+    } catch { panelContent.innerHTML = '<div class="empty-state"><p>Failed to load deps</p></div>'; }
+  }
+}
+
+function explainFile(path) {
+  // Switch to explain mode and ask about the file
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('[data-mode="explain"]').classList.add('active');
+  activeMode = 'explain';
+  chatInput.value = path;
+  sendMessage();
+}
+
+// ── Init ───────────────────────
+checkHealth();
+loadRepos();
+setInterval(checkHealth, 30000);
+</script>
+</body>
+</html>
